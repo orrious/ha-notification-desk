@@ -1,1 +1,7 @@
-{"name":"Notification Desk","homeassistant":"2026.12.2","render_readme":true}
+{
+  "name": "Notification Desk",
+  "homeassistant": "2026.12.2",
+  "render_readme": true,
+  "zip_release": true,
+  "filename": "notification_desk.zip"
+}
