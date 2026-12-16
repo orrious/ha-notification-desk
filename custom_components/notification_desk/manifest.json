@@ -1,0 +1,13 @@
+{
+  "domain": "notification_desk",
+  "name": "Notification Desk",
+  "codeowners": ["@orrious"],
+  "config_flow": true,
+  "dependencies": ["conversation", "frontend", "http", "notify", "panel_custom"],
+  "documentation": "https://github.com/orrious/ha-notification-desk",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0-beta.1"
+}

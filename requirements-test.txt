@@ -1,0 +1,11 @@
+homeassistant==2026.12.2
+pytest-homeassistant==2026.12.2
+gazetteer-matcher==1.1.0
+home-assistant-intents==2026.12.1
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+aiohasupervisor==0.11.0
+cronsim==2.8
+securetar==2026.10.0
+hassil==3.13.1
+home-assistant-frontend==20261125.5

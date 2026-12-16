@@ -1,0 +1,210 @@
+{
+  "title": "Notification Desk",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Notification Desk",
+        "description": "Create a local household inbox and personal inboxes linked to Home Assistant people. You can enable voice commands and connect delivery routes in Configure."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Notification Desk is already installed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Notification Desk settings",
+        "description": "Speaker mappings — {mappings}. Select a person and enter their exact enrolled label. Leave the label blank to unlink that person. Voice responses can be heard by anyone nearby.",
+        "data": {
+          "voice": "Enable local Assist commands",
+          "person": "Person to configure",
+          "speaker": "Voice Match Speaker label",
+          "retention": "Days to keep resolved notifications",
+          "routes": "Approved Supernotify reminder deliveries",
+          "ack_events": "Accept signed-in Supernotify acknowledgments for unchanged messages"
+        }
+      }
+    },
+    "error": {
+      "duplicate": "This label belongs to another person.",
+      "missing_person": "Choose a person for this speaker."
+    }
+  },
+  "services": {
+    "create": {
+      "name": "Create notification",
+      "description": "Save a message and return its ID.",
+      "fields": {
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Text shown in the drawer and read by Assist."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A short name to use in voice commands."
+        },
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Assist reads higher priorities first."
+        },
+        "expires_in": {
+          "name": "Expires after",
+          "description": "Time until automatic expiry."
+        },
+        "clear_on_read": {
+          "name": "Clear on read",
+          "description": "Acknowledge when marked read or included in an Assist reply."
+        },
+        "delivery": {
+          "name": "Reminder delivery",
+          "description": "One approved Supernotify delivery for re-alerts."
+        }
+      }
+    },
+    "update": {
+      "name": "Update notification",
+      "description": "Replace the text while all recipients still have an active copy.",
+      "fields": {
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Text shown in the drawer and read by Assist."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A short name to use in voice commands."
+        }
+      }
+    },
+    "clear": {
+      "name": "Clear pending messages",
+      "description": "Dismiss noncritical pending messages for one audience.",
+      "fields": {
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        }
+      }
+    },
+    "get_pending": {
+      "name": "Get pending",
+      "description": "Return messages visible to the caller.",
+      "fields": {
+        "include_snoozed": {
+          "name": "Include snoozed",
+          "description": "Also return messages waiting to resume."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Get history",
+      "description": "Return resolved messages visible to the caller."
+    },
+    "resume": {
+      "name": "Resume",
+      "description": "Return a snoozed notification to pending now.",
+      "fields": {
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the current revision from Get pending."
+        }
+      }
+    },
+    "read": {
+      "name": "Mark read",
+      "description": "Apply the read policy to a message.",
+      "fields": {
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the current revision from Get pending."
+        }
+      }
+    },
+    "acknowledge": {
+      "name": "Acknowledge",
+      "description": "Move a notification into history as acknowledged.",
+      "fields": {
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the current revision from Get pending."
+        }
+      }
+    },
+    "dismiss": {
+      "name": "Dismiss",
+      "description": "Move a notification into history as dismissed.",
+      "fields": {
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the current revision from Get pending."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Snooze",
+      "description": "Pause a notification until the selected time.",
+      "fields": {
+        "notification_id": {
+          "name": "Notification ID",
+          "description": "Use a unique opaque ID. Leave blank on creation to generate one."
+        },
+        "audience": {
+          "name": "Audience",
+          "description": "Use household or a person entity ID. Create also accepts a list of people in YAML."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Use the current revision from Get pending."
+        },
+        "duration": {
+          "name": "Snooze for",
+          "description": "Time until the message becomes pending again."
+        }
+      }
+    }
+  }
+}

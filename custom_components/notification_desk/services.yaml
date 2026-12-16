@@ -1,0 +1,178 @@
+create:
+  response:
+    optional: true
+  fields:
+    audience:
+      required: true
+      selector:
+        text: {}
+    message:
+      required: true
+      selector:
+        text:
+          multiline: true
+    title:
+      required: false
+      selector:
+        text: {}
+    notification_id:
+      required: false
+      selector:
+        text: {}
+    priority:
+      required: false
+      selector:
+        select:
+          options:
+          - minimum
+          - low
+          - medium
+          - high
+          - critical
+    expires_in:
+      required: false
+      selector:
+        duration: {}
+    clear_on_read:
+      required: false
+      selector:
+        boolean: {}
+    delivery:
+      required: false
+      selector:
+        text: {}
+update:
+  response:
+    optional: true
+  fields:
+    notification_id:
+      required: true
+      selector:
+        text: {}
+    message:
+      required: true
+      selector:
+        text:
+          multiline: true
+    title:
+      required: false
+      selector:
+        text: {}
+clear:
+  response:
+    optional: true
+  fields:
+    audience:
+      required: true
+      selector:
+        text: {}
+get_pending:
+  response:
+    optional: false
+  fields:
+    include_snoozed:
+      required: false
+      selector:
+        boolean: {}
+get_history:
+  response:
+    optional: false
+resume:
+  response:
+    optional: true
+  fields:
+    notification_id:
+      required: true
+      selector:
+        text: {}
+    audience:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+read:
+  response:
+    optional: true
+  fields:
+    notification_id:
+      required: true
+      selector:
+        text: {}
+    audience:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+acknowledge:
+  response:
+    optional: true
+  fields:
+    notification_id:
+      required: true
+      selector:
+        text: {}
+    audience:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+dismiss:
+  response:
+    optional: true
+  fields:
+    notification_id:
+      required: true
+      selector:
+        text: {}
+    audience:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+snooze:
+  response:
+    optional: true
+  fields:
+    notification_id:
+      required: true
+      selector:
+        text: {}
+    audience:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+          step: 1
+    duration:
+      required: true
+      selector:
+        duration: {}
