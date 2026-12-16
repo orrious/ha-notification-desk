@@ -1,0 +1,27 @@
+name: Publish HACS beta
+on:
+  push:
+    tags:
+      - 'v*-beta.*'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify HACS package
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(jq -r .version custom_components/notification_desk/manifest.json)"
+          jq -e '.zip_release and .filename == "notification_desk.zip"' hacs.json
+          git archive --format=zip -o notification_desk.zip HEAD:custom_components/notification_desk
+          unzip -t notification_desk.zip
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" notification_desk.zip --verify-tag --prerelease \
+            --title "Notification Desk $GITHUB_REF_NAME" \
+            --notes 'Add https://github.com/orrious/ha-notification-desk as a custom Integration repository in HACS. Enable prereleases, download this beta and restart Home Assistant. For manual installation extract notification_desk.zip directly into /config/custom_components/notification_desk/. See the README for configuration and limitations.'
