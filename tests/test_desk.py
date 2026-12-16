@@ -70,15 +70,32 @@ async def test_scope(hass, entry):
     assert (await call(hass, "get_history", "bob"))["count"] == 0
 
 
-async def configure(hass, entry):
+async def choose(hass, entry, action):
     flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert action in flow["menu_options"]
+    return await submit(hass, flow, next_step_id=action)
+
+
+async def submit(hass, flow, **data):
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], user_input=data
+    )
+    if result["type"] == "create_entry":
+        await hass.async_block_till_done()
+    return result
+
+
+async def configure(hass, entry):
+    add = await choose(hass, entry, "add")
+    assert (await submit(hass, add, person="person.alice", speaker="studio"))[
+        "type"
+    ] == "create_entry"
+    flow = await choose(hass, entry, "settings")
     assert flow["type"] == "form", flow
     result = await hass.config_entries.options.async_configure(
         flow["flow_id"],
         user_input={
             "voice": True,
-            "person": "person.alice",
-            "speaker": "studio",
             "retention": 30,
             "routes": ["office_mail"],
             "ack_events": True,
@@ -249,3 +266,45 @@ async def test_action_descriptions(hass, entry):
     descriptions = (await async_get_all_descriptions(hass))[DOMAIN]
     assert set(descriptions) == set(SCHEMAS)
     assert "duration" in descriptions["snooze"]["fields"]
+
+
+async def test_manage_existing_users(hass, entry):
+    old = {
+        "speakers": {"studio": "person.alice", "guest": "person.bob"},
+        "retention": 42,
+        "voice": True,
+        "routes": ["office_mail"],
+        "ack_events": True,
+    }
+    hass.config_entries.async_update_entry(entry, options=old)
+    await hass.async_block_till_done()
+    await call(hass, "create", message="Private", audience="person.alice")
+    flow = await choose(hass, entry, "edit")
+    form = await submit(hass, flow, mapping="studio")
+    assert {
+        str(k): k.description["suggested_value"] for k in form["data_schema"].schema
+    } == {"person": "person.alice", "speaker": "studio"}
+    invalid = await submit(hass, form, person="person.bob", speaker="guest")
+    assert invalid["errors"] == {"speaker": "duplicate", "person": "linked"}
+    assert entry.options == old
+    assert (await submit(hass, invalid, person="person.alice", speaker=" new "))[
+        "type"
+    ] == "create_entry"
+    assert entry.options == {
+        **old,
+        "speakers": {"new": "person.alice", "guest": "person.bob"},
+    }
+    flow = await choose(hass, entry, "remove")
+    confirm = await submit(hass, flow, mapping="new")
+    assert confirm["step_id"] == "confirm_remove"
+    assert "new" in entry.options["speakers"]
+    assert (await submit(hass, confirm))["type"] == "create_entry"
+    assert entry.options == {**old, "speakers": {"guest": "person.bob"}}
+    assert (await call(hass, "get_pending", "alice"))["count"] == 1
+    hass.states.async_remove("person.bob")
+    confirm = await submit(hass, await choose(hass, entry, "remove"), mapping="guest")
+    await submit(hass, confirm)
+    assert entry.options["speakers"] == {}
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    assert menu["menu_options"] == ["add", "settings"]
+    hass.config_entries.options.async_abort(menu["flow_id"])

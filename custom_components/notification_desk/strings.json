@@ -14,21 +14,57 @@
   "options": {
     "step": {
       "init": {
+        "title": "Notification Desk",
+        "menu_options": {
+          "add": "Add user",
+          "edit": "Edit user",
+          "remove": "Remove user",
+          "settings": "General settings"
+        }
+      },
+      "settings": {
         "title": "Notification Desk settings",
-        "description": "Speaker mappings — {mappings}. Select a person and enter their exact enrolled label. Leave the label blank to unlink that person. Voice responses can be heard by anyone nearby.",
+        "description": "Voice responses can be heard by anyone nearby.",
         "data": {
           "voice": "Enable local Assist commands",
-          "person": "Person to configure",
-          "speaker": "Voice Match Speaker label",
           "retention": "Days to keep resolved notifications",
           "routes": "Approved Supernotify reminder deliveries",
           "ack_events": "Accept signed-in Supernotify acknowledgments for unchanged messages"
         }
+      },
+      "mapping": {
+        "title": "Voice Match user",
+        "description": "Link one Home Assistant person to their exact enrolled speaker label.",
+        "data": {
+          "person": "Person",
+          "speaker": "Voice Match Speaker label"
+        }
+      },
+      "edit": {
+        "title": "Edit user",
+        "data": {
+          "mapping": "Choose a user to edit"
+        }
+      },
+      "remove": {
+        "title": "Remove user",
+        "data": {
+          "mapping": "Choose a user to unlink"
+        }
+      },
+      "confirm_remove": {
+        "title": "Remove voice link?",
+        "description": "Unlink {speaker} from {person}? Their Home Assistant account and messages will stay intact."
       }
     },
     "error": {
       "duplicate": "This label belongs to another person.",
-      "missing_person": "Choose a person for this speaker."
+      "empty": "Enter a speaker label.",
+      "linked": "This person already has a speaker label. Use Edit user.",
+      "missing_person": "Choose an existing person."
+    },
+    "abort": {
+      "changed": "The mapping has changed. Reopen Configure and try again."
     }
   },
   "services": {
