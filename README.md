@@ -6,12 +6,12 @@ A local inbox for Home Assistant 2026.12.2. Open **Notification Desk** in the si
 
 1. Back up your Home Assistant configuration. In HACS, open the menu and choose **Custom repositories**.
 2. Add `https://github.com/orrious/ha-notification-desk` as an **Integration**.
-3. Open **Notification Desk**, choose **Download**, enable prereleases and select `v0.1.0-beta.3`. HACS downloads `notification_desk.zip` from the release.
+3. Open **Notification Desk**, choose **Download**, enable prereleases and select `v0.1.0-beta.4`. HACS downloads `notification_desk.zip` from the release.
 4. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Notification Desk**.
 5. Reload the browser or reopen the Companion app to load the sidebar module. Open **Notification Desk**. The built-in Notifications entry remains available.
 6. Under **Settings → People**, link each personal inbox to a unique HA user via its person entity. Keep those entity IDs stable. Renaming or reusing an ID can change access to stored messages.
 
-For manual installation, extract [notification_desk.zip](https://github.com/orrious/ha-notification-desk/releases/download/v0.1.0-beta.3/notification_desk.zip) directly into `/config/custom_components/notification_desk/`. Check that `manifest.json` is in that directory and follow steps 4–6.
+For manual installation, extract [notification_desk.zip](https://github.com/orrious/ha-notification-desk/releases/download/v0.1.0-beta.4/notification_desk.zip) directly into `/config/custom_components/notification_desk/`. Check that `manifest.json` is in that directory and follow steps 4–6.
 
 The drawer uses HA's frontend components, theme variables and dialog manager. It relies on the current sidebar item ID and dialog events, which can change with frontend releases. The direct path `/notification-desk` also opens the drawer and returns to the default dashboard on close.
 
