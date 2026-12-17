@@ -4,6 +4,7 @@ import probatio as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.helpers.translation import async_get_translations
 
 from .runtime import DOMAIN
 
@@ -34,11 +35,23 @@ class Options(config_entries.OptionsFlow):
         return await self.async_step_manage()
 
     async def async_step_manage(self, user_input=None):
-        choices = ["add"]
+        # A list requires the browser to have the current options translations.
+        # A mapping carries the labels even across cached frontend upgrades.
+        labels = {"add": "Add user"}
         if self.mappings:
-            choices.extend(["edit", "remove"])
+            labels.update(edit="Edit user", remove="Remove user")
+        labels["settings"] = "General settings"
+        translations = await async_get_translations(
+            self.hass, self.context.get("language") or self.hass.config.language,
+            "options", [DOMAIN],
+        )
+        prefix = f"component.{DOMAIN}.options.step.manage.menu_options."
         return self.async_show_menu(
-            step_id="manage", menu_options=[*choices, "settings"]
+            step_id="manage",
+            menu_options={
+                key: translations.get(prefix + key) or label
+                for key, label in labels.items()
+            },
         )
 
     async def async_step_add(self, user_input=None):
