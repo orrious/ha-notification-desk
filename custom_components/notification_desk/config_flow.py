@@ -30,10 +30,16 @@ class Options(config_entries.OptionsFlow):
         return dict(self.config_entry.options.get("speakers", {}))
 
     async def async_step_init(self, user_input=None):
+        # The beta 1 init form may still have a cached {mappings} description.
+        return await self.async_step_manage()
+
+    async def async_step_manage(self, user_input=None):
         choices = ["add"]
         if self.mappings:
             choices.extend(["edit", "remove"])
-        return self.async_show_menu(step_id="init", menu_options=[*choices, "settings"])
+        return self.async_show_menu(
+            step_id="manage", menu_options=[*choices, "settings"]
+        )
 
     async def async_step_add(self, user_input=None):
         self.original = None

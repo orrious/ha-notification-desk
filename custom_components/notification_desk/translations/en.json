@@ -13,8 +13,9 @@
   },
   "options": {
     "step": {
-      "init": {
+      "manage": {
         "title": "Notification Desk",
+        "description": "Manage voice links and notification settings.",
         "menu_options": {
           "add": "Add user",
           "edit": "Edit user",

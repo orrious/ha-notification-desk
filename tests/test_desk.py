@@ -308,3 +308,27 @@ async def test_manage_existing_users(hass, entry):
     menu = await hass.config_entries.options.async_init(entry.entry_id)
     assert menu["menu_options"] == ["add", "settings"]
     hass.config_entries.options.async_abort(menu["flow_id"])
+
+
+@pytest.mark.parametrize("linked", [False, True])
+async def test_options_with_cached_beta_one_description(hass, entry, linked):
+    from homeassistant.helpers.translation import async_get_translations
+
+    if linked:
+        await configure(hass, entry)
+    prefix = f"component.{DOMAIN}.options.step."
+    translations = {
+        prefix
+        + "init.description": "Speaker mappings — {mappings}. Select a person and enter their exact enrolled label.",
+        **await async_get_translations(hass, "en", "options", [DOMAIN]),
+    }
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    key = prefix + menu["step_id"] + "."
+    description = translations[key + "description"]
+    assert (
+        description.format(**(menu.get("description_placeholders") or {}))
+        == description
+    )
+    for action in menu["menu_options"]:
+        assert translations[key + "menu_options." + action]
+    hass.config_entries.options.async_abort(menu["flow_id"])
