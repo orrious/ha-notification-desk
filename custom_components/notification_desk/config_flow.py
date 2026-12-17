@@ -42,8 +42,10 @@ class Options(config_entries.OptionsFlow):
             labels.update(edit="Edit user", remove="Remove user")
         labels["settings"] = "General settings"
         translations = await async_get_translations(
-            self.hass, self.context.get("language") or self.hass.config.language,
-            "options", [DOMAIN],
+            self.hass,
+            self.context.get("language") or self.hass.config.language,
+            "options",
+            [DOMAIN],
         )
         prefix = f"component.{DOMAIN}.options.step.manage.menu_options."
         return self.async_show_menu(
@@ -146,25 +148,46 @@ class Options(config_entries.OptionsFlow):
 
     async def async_step_settings(self, user_input=None):
         opts = self.config_entry.options
+        errors = {}
         if user_input is not None:
-            return self._save(
-                {
-                    "retention": int(user_input["retention"]),
-                    "voice": user_input["voice"],
-                    "ack_events": user_input["ack_events"],
-                    "routes": sorted(
-                        {v.strip() for v in user_input.get("routes", []) if v.strip()}
-                    ),
-                }
-            )
+            routes = {v.strip() for v in user_input.get("routes", []) if v.strip()}
+            private = {}
+            for pair in user_input.get("private_routes", []):
+                route, _, person = pair.partition("=")
+                route, person = route.strip(), person.strip()
+                if (
+                    route not in routes
+                    or route in private
+                    or not person.startswith("person.")
+                    or not self.hass.states.get(person)
+                ):
+                    errors["private_routes"] = "invalid_route"
+                    break
+                private[route] = person
+            if not errors:
+                return self._save(
+                    {
+                        "retention": int(user_input["retention"]),
+                        "voice": user_input["voice"],
+                        "ack_events": user_input["ack_events"],
+                        "routes": sorted(routes),
+                        "private_routes": private,
+                    }
+                )
+        pairs = [f"{k}={v}" for k, v in opts.get("private_routes", {}).items()]
         return self.async_show_form(
             step_id="settings",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required("voice", default=opts.get("voice", False)): bool,
                     vol.Optional(
                         "routes",
                         description={"suggested_value": opts.get("routes", [])},
+                    ): selector.TextSelector({"multiple": True}),
+                    vol.Optional(
+                        "private_routes",
+                        description={"suggested_value": pairs},
                     ): selector.TextSelector({"multiple": True}),
                     vol.Required(
                         "ack_events", default=opts.get("ack_events", False)

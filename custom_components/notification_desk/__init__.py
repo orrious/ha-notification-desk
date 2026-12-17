@@ -37,6 +37,7 @@ SCHEMAS = {
         vol.Optional("title"): vol.All(str, vol.Length(max=200)),
         vol.Optional("priority"): vol.In(PRIORITIES),
         vol.Optional("expires_in"): PERIOD,
+        vol.Optional("remind_in"): PERIOD,
         vol.Optional("clear_on_read"): bool,
         vol.Optional("delivery"): cv.slug,
     },

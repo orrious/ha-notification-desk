@@ -162,14 +162,17 @@ class DeskPanel extends HTMLElement {
       time.title=date(r.created);
       time.dateTime=created.toISOString();
       if (r.title) add(summary,"div",r.message,"body");
-      if (r.wake) add(summary,"div","Snoozed until "+date(r.wake),"info");
+      if (r.wake) add(summary,"div",(r.status==="snoozed"?"Snoozed until ":"Reminder at ")+date(r.wake),"info");
       if (r.expires) add(card,"div","Expires "+date(r.expires),"info");
-      if (r.reminder) add(card,"div","Reminder delivery · "+r.reminder.replaceAll("_"," "),"info");
+      for (const [index, attempt] of (r.deliveries || []).entries()) {
+        const when = attempt.time ? " · " + date(attempt.time) : "";
+        add(card,"div","Reminder "+(index+1)+when+" · "+attempt.outcome.replaceAll("_"," "),"info");
+      }
       const params={notification_id:r.notification_id,audience:r.audience,revision:r.revision};
       const actions=add(card,"div",null,"actions");
       button(actions,"Acknowledge",()=>this.act("acknowledge",params));
       if (!r.read) button(actions,r.clear_on_read?"Read and clear":"Mark read",()=>this.act("read",params));
-      if (r.wake) button(actions,"Resume now",()=>this.act("resume",params));
+      if (r.status==="snoozed") button(actions,"Resume now",()=>this.act("resume",params));
       const select=add(actions,"select");
       select.setAttribute("aria-label","Snooze duration");
       for(const t of [5,10,15,30,60,120,240,1440]) add(select,"option",t+" min").value=t;

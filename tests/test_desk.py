@@ -4,25 +4,8 @@ import pytest
 from homeassistant.components import conversation
 from homeassistant.core import Context, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.setup import async_setup_component
 
 from custom_components.notification_desk.runtime import DOMAIN
-
-
-@pytest.fixture
-async def entry(hass, enable_custom_integrations, tmp_path):
-    hass.config.config_dir = str(tmp_path)
-    assert await async_setup_component(hass, "homeassistant", {})
-    hass.states.async_set("person.alice", "home", {"user_id": "alice"})
-    hass.states.async_set("person.bob", "home", {"user_id": "bob"})
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": "user"}, data={}
-    )
-    assert result["type"] == "create_entry", result
-    await hass.async_block_till_done()
-    entry = result["result"]
-    assert entry.state.value == "loaded"
-    return entry
 
 
 async def call(hass, op, user=None, **data):
@@ -85,7 +68,7 @@ async def submit(hass, flow, **data):
     return result
 
 
-async def configure(hass, entry):
+async def configure(hass, entry, private=False):
     add = await choose(hass, entry, "add")
     assert (await submit(hass, add, person="person.alice", speaker="studio"))[
         "type"
@@ -98,6 +81,7 @@ async def configure(hass, entry):
             "voice": True,
             "retention": 30,
             "routes": ["office_mail"],
+            "private_routes": ["office_mail=person.alice"] if private else [],
             "ack_events": True,
         },
     )
@@ -306,7 +290,7 @@ async def test_manage_existing_users(hass, entry):
     await submit(hass, confirm)
     assert entry.options["speakers"] == {}
     menu = await hass.config_entries.options.async_init(entry.entry_id)
-    assert menu["menu_options"] == ["add", "settings"]
+    assert menu["menu_options"] == {"add": "Add user", "settings": "General settings"}
     hass.config_entries.options.async_abort(menu["flow_id"])
 
 
@@ -332,3 +316,78 @@ async def test_options_with_cached_beta_one_description(hass, entry, linked):
     for action in menu["menu_options"]:
         assert translations[key + "menu_options." + action]
     hass.config_entries.options.async_abort(menu["flow_id"])
+
+
+async def test_due_only(hass, entry, freezer):
+    await configure(hass, entry)
+    sends = []
+
+    async def send(call):
+        sends.append(dict(call.data))
+        return {"id": "retry" + str(len(sends)), "delivered": 1}
+
+    hass.services.async_register(
+        "supernotify", "notify", send, supports_response=SupportsResponse.OPTIONAL
+    )
+
+    async def current():
+        (r,) = (await call(hass, "get_pending", "alice", include_snoozed=True))[
+            "notifications"
+        ]
+        return ref(r)
+
+    await call(
+        hass,
+        "create",
+        audience="person.alice",
+        notification_id="abc",
+        message="Library",
+        delivery="office_mail",
+        remind_in="00:01:00",
+    )
+    assert not sends
+    freezer.tick(timedelta(seconds=61))
+    await entry.runtime_data.tick()
+    await hass.async_block_till_done()
+    assert len(sends) == 1 and sends[0]["target"] == {"person_id": ["person.alice"]}
+    await call(hass, "snooze", "alice", duration=100, **await current())
+    await call(hass, "resume", "alice", **await current())
+    freezer.tick(timedelta(seconds=101))
+    await entry.runtime_data.tick()
+    await hass.async_block_till_done()
+    assert len(sends) == 1
+    await call(hass, "update", notification_id="abc", message="Edited")
+    for key in ("abc", "retry1"):
+        hass.bus.async_fire(
+            "supernotify_acknowledged",
+            {"notification_id": key},
+            context=Context(user_id="alice"),
+        )
+        await hass.async_block_till_done()
+        assert (await current())["notification_id"] == "abc"
+    await call(hass, "snooze", "alice", duration=60, **await current())
+    freezer.tick(timedelta(seconds=61))
+    await entry.runtime_data.tick()
+    await hass.async_block_till_done()
+    assert len(sends) == 2
+    hass.bus.async_fire(
+        "supernotify_acknowledged",
+        {"notification_id": "retry2"},
+        context=Context(user_id="alice"),
+    )
+    await hass.async_block_till_done()
+    assert (await call(hass, "get_history", "alice"))["count"] == 1
+
+
+async def test_timer_expiry(hass, entry, freezer):
+    await configure(hass, entry)
+    payload = dict(
+        audience="household", message="Milk", delivery="office_mail", expires_in=120
+    )
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "create", **payload, remind_in=120)
+    await call(hass, "create", **payload, remind_in=60)
+    freezer.tick(timedelta(seconds=121))
+    await entry.runtime_data.tick()
+    (closed,) = (await call(hass, "get_history"))["notifications"]
+    assert closed["status"] == "expired" and not closed["deliveries"]

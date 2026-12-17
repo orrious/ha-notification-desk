@@ -29,6 +29,10 @@ create:
           - medium
           - high
           - critical
+    remind_in:
+      required: false
+      selector:
+        duration: {}
     expires_in:
       required: false
       selector:

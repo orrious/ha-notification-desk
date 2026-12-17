@@ -52,10 +52,17 @@ On devices reporting a device or satellite ID, use **Configure → Add user** to
 
 ## Optional Supernotify 2.22.0-beta.4
 
-Approve a named delivery such as `office_mail` in Configure before using the following example. Add this entry under Supernotify's existing `delivery` mapping and select it explicitly on the initial send. Replace the example person. The separate office delivery must accept an `instance_id` override and must never route reminders back into Desk.
+The reminder history and timer behavior below are for this source revision, after Desk beta.3. Supernotify handles initial delivery. Desk is a separate Generic destination on that same send. Use the Supernotify fork that exposes `{{ notification_id }}` to delivery templates. Plain `notify.notification_desk` cannot propagate the original Supernotify ID.
+
+### Configure a route
+
+1. In Supernotify, verify a named delivery such as `office_mail` independently, including any fallback destinations. Check that it actually reaches the intended person. A Generic action can ignore a person target.
+2. In Desk → Configure → General settings, approve the delivery name. By default reminders say “A message is waiting.” and omit the title. Only for a verified private endpoint, add a binding such as `office_mail=person.alice` under private deliveries. Desk then sends the title and message for Alice and refuses that route for anyone else. Never bind shared speakers or shared fallback routes. Initial delivery privacy is controlled by Supernotify.
+3. Enable signed-in Supernotify acknowledgments to accept acknowledgments from outside Desk. This setting is off by default.
+4. Add the following under Supernotify's YAML `delivery` mapping. Replace the example person and delivery. Use explicit selection to keep unrelated notifications out of Desk.
 
 ```yaml
-desk:
+desk_alice:
   transport: generic
   action: notification_desk.create
   target_required: never
@@ -64,14 +71,30 @@ desk:
     raw: true
   data:
     notification_id: "{{ notification_id }}"
-    audience: person.paul
+    audience: person.alice
     priority: "{{ notification_priority }}"
     delivery: office_mail
+    remind_in: "00:15:00"
 ```
 
-For inbox-only delivery omit the inner `delivery` field. Reminders support one audience per routed message. At wake or manual resume Desk asks Supernotify for the saved fixed delivery with generic text, force resend and the original ID in `extra_data.instance_id`. Each send has a separate attempt ID. An unavailable route or uncertain delivery leaves the item pending without automatic retries. Check the expanded row for the outcome. This beta does not control EchoMuse rings, clear physical endpoints, or send Companion push buttons.
+Send once from a trusted system automation or administrator. Select the initial destination and Desk together. This example uses fixed selection, which bypasses ordinary delivery selection conditions. Only use it for explicitly intended destinations.
 
-Optional Supernotify acknowledgment handling requires a signed-in event context and an unchanged revision-one item. A conflicting person label is ignored along with the event. Use Desk actions for later revisions.
+```yaml
+action: supernotify.notify
+data:
+  title: Library
+  message: Your reserved book is ready.
+  delivery_selection: fixed
+  delivery: [office_mail, desk_alice]
+```
+
+### Timers and IDs
+
+- Omit `remind_in` for snooze-only redelivery. Omit both `delivery` and `remind_in` to store a message without external reminders. A reminder must precede expiry. Snoozing replaces the timer. Resuming manually cancels it without calling Supernotify.
+- On timer expiry Desk calls `supernotify.notify` once per still-active recipient, using only the approved fixed delivery and `force_resend`. Personal sends specify a person target. Never route this delivery or its fallbacks into Desk. The endpoint must accept or filter `extra_data.instance_id` (the original ID). For a Generic receiver, configure `notification_id: "{{ notification_id }}"` in its delivery data to receive the current send ID. If needed, also template `instance_id` from that same variable on the initial send. Desk supplies the original ID on reminders.
+- Each recipient has one copy with its own timer and history. For multiple recipients pass one audience list in a single Desk delivery. Do not reuse the same ID with conflicting audience lists. Every returned send ID stays linked to its copy. An unavailable route, timeout or interrupted send leaves a recorded outcome without automatic replay. The history records service results, not proof that anyone heard or read the message.
+- Call `supernotify.acknowledge` with the original or a reminder's `notification_id`. Desk checks the event's HA user context against the recipient. A supplied person label cannot grant access. A signed-in user can acknowledge a household message. Anonymous automation events do not count. The first valid acknowledgment closes the current copy and cancels future reminders. An already dispatched call cannot be recalled.
+- Editing text invalidates earlier send IDs. Use a new send ID for the changed content or acknowledge directly in Desk. On upgrade, the SQLite migration preserves existing messages, snoozes and the last recorded attempt. Older versions did not track edits separately, so previous attempts and original IDs on revised legacy copies are retained for history only.
 
 ## Data and testing
 

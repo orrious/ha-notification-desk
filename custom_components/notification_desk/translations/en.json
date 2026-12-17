@@ -30,7 +30,8 @@
           "voice": "Enable local Assist commands",
           "retention": "Days to keep resolved notifications",
           "routes": "Approved Supernotify reminder deliveries",
-          "ack_events": "Accept signed-in Supernotify acknowledgments for unchanged messages"
+          "private_routes": "Private deliveries for full text, one per line (office_mail=person.alice)",
+          "ack_events": "Accept signed-in Supernotify acknowledgments for the current message text"
         }
       },
       "mapping": {
@@ -59,6 +60,7 @@
       }
     },
     "error": {
+      "invalid_route": "Use an approved delivery and an existing person, for example office_mail=person.alice. List each delivery once.",
       "duplicate": "This label belongs to another person.",
       "empty": "Enter a speaker label.",
       "linked": "This person already has a speaker label. Use Edit user.",
@@ -92,6 +94,10 @@
         "priority": {
           "name": "Priority",
           "description": "Assist reads higher priorities first."
+        },
+        "remind_in": {
+          "name": "Remind after",
+          "description": "Send one reminder via the approved delivery if still pending. Snoozing replaces this timer."
         },
         "expires_in": {
           "name": "Expires after",

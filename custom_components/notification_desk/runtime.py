@@ -23,6 +23,8 @@ class Desk:
         self.lock = asyncio.Lock()
         self.cancel = None
         self.closed = False
+        # An endpoint may reply before notify returns its generated ID.
+        self.inflight = {}
 
     async def db(self, method, *args):
         try:
@@ -92,10 +94,19 @@ class Desk:
         )
         for row in queued:
             # Claim before sending. A crash during a call must not replay audio on boot.
-            await self.db("dispatch", row, "unconfirmed", None)
+            if not await self.db("claim", row, now.timestamp()):
+                continue
             self.entry.async_create_task(
                 self.hass, self.realert(row), "Notification Desk reminder"
             )
+
+    def allowed(self, route, audience):
+        owner = self.entry.options.get("private_routes", {}).get(route)
+        return (
+            route in self.entry.options.get("routes", [])
+            and (owner is None or owner == audience)
+            and (audience == HOUSE or self.hass.states.get(audience) is not None)
+        )
 
     async def realert(self, row):
         route = row["delivery"]
@@ -104,22 +115,34 @@ class Desk:
         async with self.lock:
             if self.closed:
                 return
-            current = await self.db("visible", row["audience"], False)
-            if keys([row])[0] not in keys(current):
+            if not await self.db("current", row, dt_util.utcnow().timestamp()):
+                await self.db("dispatch", row, "cancelled", None)
                 return
-        if route in self.entry.options.get(
-            "routes", []
-        ) and self.hass.services.has_service("supernotify", "notify"):
+            key = keys([row])[0]
+            self.inflight[key] = set()
+        personal = row["audience"] != HOUSE
+        full_text = personal and route in self.entry.options.get("private_routes", {})
+        if self.allowed(route, row["audience"]) and self.hass.services.has_service(
+            "supernotify", "notify"
+        ):
             try:
                 async with asyncio.timeout(30):
                     result = await self.hass.services.async_call(
                         "supernotify",
                         "notify",
                         {
+                            **(
+                                {"target": {"person_id": [row["audience"]]}}
+                                if personal
+                                else {}
+                            ),
                             "delivery": [route],
                             "delivery_selection": "fixed",
                             "force_resend": True,
-                            "message": "A message is waiting.",
+                            "message": row["message"]
+                            if full_text
+                            else "A message is waiting.",
+                            **({"title": row["title"]} if full_text else {}),
                             "priority": row["priority"],
                             "extra_data": {"instance_id": row["notification_id"]},
                         },
@@ -133,10 +156,12 @@ class Desk:
                 LOGGER.warning("Supernotify reminder outcome unknown")
                 state = "unconfirmed"
         async with self.lock:
-            if self.closed:
-                return
-            if await self.db("dispatch", row, state, attempt):
+            early = self.inflight.pop(key)
+            if await self.db("dispatch", row, state, attempt) and not self.closed:
                 self.emit("reminder_result", [row])
+            if not self.closed and attempt and attempt in early:
+                await self.maintain()
+                await self.resolve(attempt, row["audience"], None)
 
     async def query(self, person, history=False):
         async with self.lock:
@@ -156,12 +181,16 @@ class Desk:
                 or self.hass.states.get(audience) is None
             ):
                 raise ServiceValidationError("Unknown recipient.")
-        if data.get("delivery") and (
-            len(audiences) != 1
-            or data["delivery"] not in self.entry.options.get("routes", [])
+        if data.get("delivery") and not all(
+            self.allowed(data["delivery"], audience) for audience in audiences
+        ):
+            raise ServiceValidationError("Select an approved reminder delivery.")
+        if "remind_in" in data and (
+            not data.get("delivery")
+            or ("expires_in" in data and data["remind_in"] >= data["expires_in"])
         ):
             raise ServiceValidationError(
-                "Select one audience and an approved reminder delivery."
+                "Choose a delivery and a reminder before expiration."
             )
         data["audience"] = audiences
         data.setdefault("notification_id", ulid_now())
@@ -186,24 +215,39 @@ class Desk:
             return {"count": len(changed)}
 
     async def acknowledged(self, event):
-        """A beta 4 acknowledgment needs authenticated scope and a live original ID."""
+        """Resolve a send ID only for the signed-in recipient and current content."""
         uid = event.context.user_id
-        if not uid or not self.entry.options.get("ack_events"):
+        send_id = event.data.get("notification_id")
+        if (
+            not uid
+            or not self.entry.options.get("ack_events")
+            or not isinstance(send_id, str)
+        ):
             return
         person = self.person(uid)
         label = event.data.get("person")
         if label and label != person:
             return
-        rows = await self.query(person)
-        matches = [
-            r
-            for r in rows
-            if r["notification_id"] == event.data.get("notification_id")
-            and (not label or r["audience"] == person)
-            and r["revision"] == 1
-        ]
-        if len(matches) == 1:
-            try:
-                await self.change("acknowledge", matches)
-            except ServiceValidationError:
-                pass
+        async with self.lock:
+            if self.closed:
+                return
+            await self.maintain()
+            if await self.resolve(send_id, person, label):
+                return
+            for (_, audience, _), pending in self.inflight.items():
+                if (audience == person or (audience == HOUSE and not label)) and len(
+                    pending
+                ) < 64:
+                    pending.add(send_id)
+
+    async def resolve(self, send_id, person, label):
+        """Called under the desk lock. Only a unique, current link can close a copy."""
+        matches = await self.db("linked", send_id, person)
+        if len(matches) != 1 or (label and matches[0]["audience"] != person):
+            return False
+        changed = await self.db(
+            "change", "acknowledge", keys(matches), dt_util.utcnow().timestamp(), {}
+        )
+        self.emit("acknowledge", changed)
+        await self.schedule()
+        return True
